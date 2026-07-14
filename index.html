@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+
+<!-- ========== PWA Meta Tags ========== -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
+<meta name="theme-color" content="#d4af37">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="القرآن الكريم">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="القرآن الكريم">
+<meta name="msapplication-TileColor" content="#0f3d2e">
+<meta name="msapplication-tap-highlight" content="no">
+<meta name="description" content="تطبيق قراءة وحفظ القرآن الكريم مع تحديات يومية وإنجازات وطرق حفظ متقدمة">
+
+<title>القرآن الكريم - نظام الحفظ المتقدم</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --text-color: #fff;
+    --accent: #d4af37;
+    --panel-bg: rgba(0,0,0,0.3);
+    --ayah-hover: rgba(212,175,55,0.2);
+    --ayah-bg: rgba(255,255,255,0.05);
+    --ayah-border: rgba(212,175,55,0.3);
+    --ayah-font-size: 28px;
+    --line-height: 3;
+    --success: #27ae60;
+    --error: #e74c3c;
+    --warning: #f39c12;
+    --bronze: #cd7f32;
+    --silver: #c0c0c0;
+    --gold: #ffd700;
+  }
+
+  body {
+    font-family: 'Cairo', sans-serif;
+    min-height: 100vh;
+    color: var(--text-color);
+    transition: all 0.5s;
+    position: relative;
+    overflow-x: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* ========== الخلفيات المتحركة ========== */
+  body.theme-waves {
+    background: linear-gradient(-45deg, #0f3d2e, #1a5c3f, #0d4a36, #156b4a);
+    background-size: 400% 400%;
+    animation: gradientWave 15s ease infinite;
+  }
+  @keyframes gradientWave {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  body.theme-stars { background: linear-gradient(135deg, #0a1628 0%, #162a45 50%, #0d2137 100%); }
+  body.theme-stars::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image: 
+      radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,0.8), transparent),
+      radial-gradient(2px 2px at 60% 70%, rgba(212,175,55,0.6), transparent),
+      radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.7), transparent);
+    background-size: 200% 200%;
+    animation: starsTwinkle 8s ease-in-out infinite;
+    pointer-events: none;
+    z-index: -2;
+  }
+  @keyframes starsTwinkle {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+
+  body.theme-moonlight { background: linear-gradient(135deg, #0c0c1e 0%, #1a1a3e 50%, #0c0c1e 100%); }
+  body.theme-moonlight::before {
+    content: '';
+    position: fixed;
+    top: -50%; right: -20%;
+    width: 800px; height: 800px;
+    background: radial-gradient(circle, rgba(212,175,55,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: -2;
+    animation: moonGlow 8s ease-in-out infinite;
+  }
+  @keyframes moonGlow {
+    0%, 100% { transform: scale(1); opacity: 0.5; }
+    50% { transform: scale(1.2); opacity: 0.8; }
+  }
+
+  body.theme-paper {
+    background: linear-gradient(135deg, #f5ecd7 0%, #ebe0c4 50%, #f5ecd7 100%);
+    --text-color: #3d2817;
+    --accent: #8b6914;
+    --panel-bg: rgba(139,105,20,0.1);
+    --ayah-hover: rgba(139,105,20,0.15);
+    --ayah-bg: rgba(255,255,255,0.4);
+    --ayah-border: rgba(139,105,20,0.3);
+  }
+
+  /* ========== الواجهة الأساسية ========== */
+  .container { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+  .sidebar {
+    width: 300px;
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    border-left: 2px solid var(--accent);
+    overflow-y: auto;
+    max-height: 100vh;
+    position: sticky;
+    top: 0;
+  }
+  .sidebar-header {
+    padding: 20px;
+    text-align: center;
+    background: linear-gradient(135deg, var(--accent), rgba(212,175,55,0.7));
+    color: #0f3d2e;
+    font-weight: 700;
+    font-size: 1.3em;
+  }
+  .search-box { padding: 10px; background: var(--panel-bg); }
+  .search-box input {
+    width: 100%; padding: 10px;
+    border: 1px solid var(--accent); border-radius: 8px;
+    background: rgba(255,255,255,0.9);
+    color: #0f3d2e;
+    font-family: 'Cairo', sans-serif; font-size: 14px;
+  }
+  .surah-list { list-style: none; }
+  .surah-item {
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--ayah-border);
+    cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    transition: all 0.3s;
+  }
+  .surah-item:hover { background: var(--ayah-hover); padding-right: 20px; }
+  .surah-item.active { background: var(--ayah-hover); border-right: 4px solid var(--accent); }
+  .surah-number {
+    width: 35px; height: 35px;
+    background: var(--accent); color: #0f3d2e;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+  }
+  .surah-name { font-size: 16px; font-weight: 600; flex: 1; margin: 0 10px; }
+  .surah-info { font-size: 12px; color: var(--accent); }
+
+  .main-content { flex: 1; padding: 30px; overflow-y: auto; }
+  .header {
+    text-align: center; padding: 20px;
+    background: var(--panel-bg); border-radius: 15px;
+    border: 2px solid var(--accent); margin-bottom: 30px;
+  }
+  .header h1 {
+    font-size: 2.5em; color: var(--accent);
+    margin-bottom: 10px; font-family: 'Amiri', serif;
+  }
+
+  .main-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 25px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .main-tab {
+    padding: 12px 25px;
+    background: var(--panel-bg);
+    border: 2px solid var(--ayah-border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-color);
+  }
+  .main-tab:hover { background: var(--ayah-hover); transform: translateY(-2px); }
+  .main-tab.active {
+    background: linear-gradient(135deg, var(--accent), rgba(212,175,55,0.7));
+    color: #0f3d2e;
+    border-color: var(--accent);
+  }
+
+  .surah-title {
+    text-align: center; padding: 20px;
+    background: var(--ayah-bg);
+    border-radius: 15px; border: 2px solid var(--accent);
+    margin-bottom: 30px;
+  }
+  .surah-title h2 {
+    font-family: 'Amiri Quran', serif;
+    font-size: 3em; color: var(--accent); margin-bottom: 5px;
+  }
+  .surah-title .basmala {
+    font-family: 'Amiri Quran', serif;
+    font-size: 2em; color: var(--text-color); margin-top: 10px;
+  }
+
+  .controls {
+    display: flex; justify-content: center;
+    gap: 15px; margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .ctrl-btn {
+    background: var(--ayah-bg); color: var(--accent);
+    border: 1px solid var(--accent); padding: 8px 20px;
+    border-radius: 8px; cursor: pointer;
+    font-family: 'Cairo', sans-serif; font-size: 14px;
+    transition: all 0.3s;
+  }
+  .ctrl-btn:hover { background: var(--accent); color: #0f3d2e; }
+
+  .ayahs-container {
+    background: var(--ayah-bg);
+    padding: 30px; border-radius: 15px;
+    border: 1px solid var(--ayah-border);
+    line-height: var(--line-height);
+    font-family: 'Amiri Quran', 'Amiri', serif;
+    font-size: var(--ayah-font-size);
+    text-align: justify;
+    backdrop-filter: blur(5px);
+  }
+  .ayah {
+    display: inline; padding: 5px;
+    border-radius: 5px; transition: all 0.4s;
+    cursor: pointer;
+  }
+  .ayah:hover { background: var(--ayah-hover); }
+  .ayah-number {
+    display: inline-block;
+    width: 35px; height: 35px;
+    line-height: 35px; text-align: center;
+    background: var(--accent); color: #0f3d2e;
+    border-radius: 50%;
+    font-size: 14px; font-family: 'Cairo', sans-serif;
+    font-weight: 700; margin: 0 5px;
+    vertical-align: middle;
+  }
+
+  /* ========== أنماط طرق الحفظ ========== */
+  .ayah-text.hidden-full {
+    filter: blur(8px);
+    user-select: none;
+    transition: filter 0.3s;
+    cursor: pointer;
+  }
+  .ayah-text.hidden-full.revealed { filter: blur(0); }
+  .ayah-text.hidden-full:hover { filter: blur(4px); }
+
+  .ayah-text .word-shown {
+    color: var(--accent);
+    font-weight: 700;
+    text-shadow: 0 0 10px rgba(212,175,55,0.3);
+  }
+  .ayah-text .word-hidden {
+    filter: blur(8px);
+    user-select: none;
+    color: var(--text-color);
+    transition: filter 0.3s;
+  }
+  .ayah-text.revealed .word-hidden { filter: blur(0); }
+  .ayah-text:hover .word-hidden { filter: blur(4px); }
+  .ellipsis-marker {
+    color: var(--accent);
+    font-size: 1.2em;
+    margin: 0 8px;
+    font-weight: 700;
+  }
+
+  /* ========== التحدي اليومي ========== */
+  .daily-challenge-box {
+    background: linear-gradient(135deg, rgba(142,68,173,0.2), rgba(155,89,182,0.1));
+    border: 2px solid #8e44ad;
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 25px;
+  }
+  .daily-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+  .daily-title { font-size: 1.5em; color: var(--accent); font-weight: 700; }
+  .streak-counter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,0,0,0.3);
+    padding: 10px 20px;
+    border-radius: 25px;
+  }
+  .streak-fire { font-size: 1.8em; animation: firePulse 1s infinite; }
+  @keyframes firePulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+  }
+  .streak-number { font-size: 1.5em; font-weight: 700; color: var(--warning); }
+
+  .progress-info {
+    background: var(--ayah-bg);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    text-align: center;
+    border-right: 4px solid var(--accent);
+  }
+  .progress-info strong { color: var(--accent); }
+
+  .challenge-ayahs { display: flex; flex-direction: column; gap: 15px; }
+  .challenge-ayah-item {
+    background: var(--ayah-bg);
+    padding: 20px;
+    border-radius: 12px;
+    border-right: 4px solid var(--accent);
+    transition: all 0.3s;
+  }
+  .challenge-ayah-item.completed {
+    border-right-color: var(--success);
+    background: rgba(39,174,96,0.1);
+  }
+  .challenge-ayah-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .challenge-ayah-ref { font-weight: 700; color: var(--accent); }
+  .challenge-status {
+    padding: 5px 15px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .status-pending { background: var(--warning); color: #000; }
+  .status-completed { background: var(--success); color: #fff; }
+  .challenge-ayah-text {
+    font-family: 'Amiri Quran', serif;
+    font-size: 24px;
+    line-height: 2;
+    margin-bottom: 15px;
+  }
+  .challenge-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .btn-small {
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.3s;
+    font-family: 'Cairo', sans-serif;
+  }
+  .btn-small:hover { transform: scale(1.05); }
+  .btn-review { background: var(--success); color: #fff; }
+  .btn-listen { background: #3498db; color: #fff; }
+  .btn-reset { background: var(--error); color: #fff; }
+  .btn-snooze { background: var(--warning); color: #000; }
+
+  /* ========== جدول المراجعة ========== */
+  .review-schedule { display: grid; gap: 15px; }
+  .review-category {
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    border-radius: 15px;
+    padding: 20px;
+    border: 2px solid var(--ayah-border);
+  }
+  .review-category-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--ayah-border);
+  }
+  .review-category-title { font-size: 1.2em; color: var(--accent); font-weight: 700; }
+  .review-count {
+    background: var(--accent);
+    color: #0f3d2e;
+    padding: 5px 15px;
+    border-radius: 20px;
+    font-weight: 700;
+  }
+  .review-item {
+    background: var(--ayah-bg);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .review-item-info { flex: 1; min-width: 200px; }
+  .review-item-ref { font-weight: 700; color: var(--accent); margin-bottom: 5px; }
+  .review-item-text {
+    font-family: 'Amiri Quran', serif;
+    font-size: 18px;
+    opacity: 0.9;
+  }
+  .review-item-date { font-size: 12px; color: var(--warning); margin-top: 5px; }
+  .review-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ========== طرق الحفظ ========== */
+  .memorization-modes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-bottom: 25px;
+  }
+  .mode-card {
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    padding: 20px;
+    border-radius: 12px;
+    border: 2px solid var(--ayah-border);
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+  }
+  .mode-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .mode-card.active {
+    background: rgba(212,175,55,0.2);
+    border-color: var(--accent);
+    box-shadow: 0 5px 15px rgba(212,175,55,0.3);
+  }
+  .mode-icon { font-size: 2.5em; margin-bottom: 10px; }
+  .mode-title { font-weight: 700; color: var(--accent); margin-bottom: 5px; }
+  .mode-desc { font-size: 12px; opacity: 0.8; }
+
+  .mode-hint {
+    background: rgba(212,175,55,0.1);
+    border: 1px dashed var(--accent);
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    text-align: center;
+    font-size: 14px;
+  }
+
+  /* ========== الإنجازات ========== */
+  .achievements-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 15px;
+    margin-top: 20px;
+  }
+  .achievement-card {
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    padding: 20px;
+    border-radius: 15px;
+    border: 2px solid var(--ayah-border);
+    text-align: center;
+    transition: all 0.3s;
+    position: relative;
+  }
+  .achievement-card:hover { transform: translateY(-5px); }
+  .achievement-card.locked { opacity: 0.5; filter: grayscale(0.8); }
+  .achievement-card.unlocked { border-color: var(--accent); box-shadow: 0 5px 20px rgba(212,175,55,0.3); }
+  .achievement-card.bronze { border-color: var(--bronze); }
+  .achievement-card.silver { border-color: var(--silver); }
+  .achievement-card.gold { border-color: var(--gold); }
+  .achievement-icon { font-size: 3.5em; margin-bottom: 10px; }
+  .achievement-title { font-size: 1.1em; font-weight: 700; color: var(--accent); margin-bottom: 5px; }
+  .achievement-desc { font-size: 13px; opacity: 0.8; }
+  .achievement-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .badge-bronze { background: var(--bronze); }
+  .badge-silver { background: var(--silver); color: #000; }
+  .badge-gold { background: var(--gold); color: #000; }
+
+  /* ========== الإحصائيات ========== */
+  .stats-dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin-bottom: 25px;
+  }
+  .stat-card {
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+    border: 2px solid var(--ayah-border);
+  }
+  .stat-icon { font-size: 2.5em; margin-bottom: 10px; }
+  .stat-value {
+    font-size: 2em;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 5px;
+  }
+  .stat-label { font-size: 13px; opacity: 0.8; }
+
+  /* ========== الإشعارات ========== */
+  .notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: linear-gradient(135deg, var(--gold), var(--accent));
+    color: #0f3d2e;
+    padding: 15px 25px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    z-index: 3000;
+    font-weight: 700;
+    transform: translateX(400px);
+    transition: transform 0.5s;
+    max-width: 300px;
+  }
+  .notification.show { transform: translateX(0); }
+
+  /* ========== زر التثبيت والمشاركة ========== */
+  .pwa-buttons {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 1000;
+  }
+  .pwa-btn {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 30px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: 'Cairo', sans-serif;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pwa-btn:hover { transform: scale(1.05); }
+  .install-btn {
+    background: linear-gradient(135deg, #d4af37, #b8941f);
+    color: #0f3d2e;
+    animation: installPulse 2s infinite;
+  }
+  @keyframes installPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  .share-btn {
+    background: linear-gradient(135deg, #3498db, #2980b9);
+    color: #fff;
+  }
+  .pwa-btn.hidden { display: none; }
+
+  /* ========== الإعدادات ========== */
+  .settings-btn {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #0f3d2e;
+    border: none;
+    font-size: 22px;
+    cursor: pointer;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  }
+  .settings-btn:hover { transform: rotate(90deg) scale(1.1); }
+
+  .settings-panel {
+    position: fixed;
+    top: 0; left: 0;
+    width: 350px;
+    height: 100vh;
+    background: var(--panel-bg);
+    backdrop-filter: blur(15px);
+    border-right: 2px solid var(--accent);
+    padding: 20px;
+    overflow-y: auto;
+    z-index: 200;
+    transform: translateX(-100%);
+    transition: transform 0.4s;
+  }
+  .settings-panel.open { transform: translateX(0); }
+  .settings-panel h3 {
+    color: var(--accent);
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--accent);
+  }
+  .settings-group { margin-bottom: 25px; }
+  .settings-group label {
+    display: block;
+    color: var(--accent);
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .themes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .theme-option {
+    padding: 15px 10px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .theme-option.active { border-color: var(--accent); }
+  .theme-waves-opt { background: linear-gradient(-45deg, #0f3d2e, #1a5c3f); }
+  .theme-stars-opt { background: linear-gradient(135deg, #0a1628, #162a45); }
+  .theme-moonlight-opt { background: linear-gradient(135deg, #0c0c1e, #1a1a3e); }
+  .theme-paper-opt { background: linear-gradient(135deg, #f5ecd7, #ebe0c4); color: #3d2817; grid-column: span 2; }
+
+  .slider-control { display: flex; align-items: center; gap: 10px; }
+  .slider-control input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .slider-value {
+    min-width: 45px; text-align: center;
+    color: var(--text-color); font-weight: 700;
+    background: var(--ayah-bg); padding: 4px 8px;
+    border-radius: 5px; font-size: 13px;
+  }
+  .close-settings {
+    width: 100%; padding: 10px;
+    background: var(--accent); color: #0f3d2e;
+    border: none; border-radius: 8px;
+    font-weight: 700; cursor: pointer;
+    font-family: 'Cairo', sans-serif;
+  }
+
+  .upload-screen {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 80vh; text-align: center; padding: 30px;
+    position: relative; z-index: 1;
+  }
+  .upload-box {
+    background: rgba(255,255,255,0.1);
+    padding: 40px; border-radius: 20px;
+    border: 2px dashed var(--accent);
+    max-width: 500px; width: 100%;
+    backdrop-filter: blur(10px);
+  }
+  .upload-box h2 { color: var(--accent); margin-bottom: 20px; font-size: 1.8em; }
+  .upload-box p { margin-bottom: 20px; line-height: 1.8; }
+  .upload-btn {
+    background: linear-gradient(135deg, var(--accent), rgba(212,175,55,0.7));
+    color: #0f3d2e; padding: 15px 40px;
+    border: none; border-radius: 10px;
+    font-size: 18px; font-weight: 700;
+    cursor: pointer; font-family: 'Cairo', sans-serif;
+  }
+  .progress {
+    margin-top: 20px; padding: 15px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 10px; display: none;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+  ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 5px; }
+
+  @media (max-width: 768px) {
+    .container { flex-direction: column; }
+    .sidebar { width: 100%; max-height: 50vh; position: relative; }
+    .ayahs-container { font-size: 22px !important; padding: 15px; }
+    .surah-title h2 { font-size: 2em; }
+    .settings-panel { width: 280px; }
+    .achievements-grid { grid-template-columns: 1fr; }
+    .main-content { padding: 15px; }
+    .main-tab { padding: 10px 15px; font-size: 12px; }
+    .pwa-btn { padding: 10px 16px; font-size: 13px; }
+  }
+</style>
+</head>
+<body class="theme-waves">
+
+<!-- شاشة التحميل -->
+<div id="uploadScreen" class="upload-screen" style="display:none;">
+  <div class="upload-box">
+    <h2>📖 نظام الحفظ المتقدم</h2>
+    <p>قم برفع ملف Excel للبدء بالحفظ والمراجعة</p>
+    <p style="font-size:13px; color:var(--accent);">الأعمدة: surah_number | surah_name | ayah_number | text</p>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none;">
+    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">📁 اختر ملف Excel</button>
+    <div class="progress" id="progress">
+      <div id="progressText">جاري التحميل...</div>
+    </div>
+  </div>
+</div>
+
+<!-- الواجهة الرئيسية -->
+<div id="mainApp" class="container" style="display:none;">
+  <aside class="sidebar">
+    <div class="sidebar-header">📖 القرآن الكريم</div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="🔍 ابحث عن سورة..." oninput="filterSurahs()">
+    </div>
+    <ul class="surah-list" id="surahList"></ul>
+  </aside>
+
+  <main class="main-content">
+    <div class="main-tabs">
+      <div class="main-tab active" data-screen="reading">📖 القراءة</div>
+      <div class="main-tab" data-screen="daily">📅 التحدي اليومي</div>
+      <div class="main-tab" data-screen="review">📋 جدول المراجعة</div>
+      <div class="main-tab" data-screen="memorize">🎓 طرق الحفظ</div>
+      <div class="main-tab" data-screen="achievements">🏆 الإنجازات</div>
+      <div class="main-tab" data-screen="stats">📊 الإحصائيات</div>
+    </div>
+
+    <!-- شاشة القراءة -->
+    <div id="readingScreen" class="screen active">
+      <div class="header">
+        <h1>القرآن الكريم</h1>
+        <div>🕌 قراءة وحفظ</div>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="changeSurah(-1)">◀ السابقة</button>
+        <button class="ctrl-btn" onclick="reloadFile()">🔄 إعادة تحميل</button>
+        <button class="ctrl-btn" onclick="changeSurah(1)">التالية ▶</button>
+      </div>
+      <div id="contentArea"></div>
+    </div>
+
+    <!-- شاشة التحدي اليومي -->
+    <div id="dailyScreen" class="screen">
+      <div class="daily-challenge-box">
+        <div class="daily-header">
+          <div class="daily-title">📅 التحدي اليومي المتتالي</div>
+          <div class="streak-counter">
+            <span class="streak-fire">🔥</span>
+            <span class="streak-number" id="streakCount">0</span>
+            <span>أيام متتالية</span>
+          </div>
+        </div>
+        <div id="progressInfo" class="progress-info"></div>
+        <div id="dailyChallengeContent" class="challenge-ayahs"></div>
+        <div class="controls" style="margin-top:20px;">
+          <button class="btn-small btn-reset" onclick="resetChallengeProgress()">🔄 إعادة تعيين التقدم</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- شاشة جدول المراجعة -->
+    <div id="reviewScreen" class="screen">
+      <div class="header">
+        <h1>📋 جدول المراجعة اليومي</h1>
+        <div>نظام التكرار المتباعد</div>
+      </div>
+      <div id="reviewSchedule" class="review-schedule"></div>
+    </div>
+
+    <!-- شاشة طرق الحفظ -->
+    <div id="memorizeScreen" class="screen">
+      <div class="header">
+        <h1>🎓 طرق الحفظ المتقدمة</h1>
+        <div>اختر طريقة الحفظ المناسبة لك</div>
+      </div>
+      
+      <div class="memorization-modes">
+        <div class="mode-card active" data-mode="normal">
+          <div class="mode-icon">📖</div>
+          <div class="mode-title">القراءة العادية</div>
+          <div class="mode-desc">عرض كامل للآيات</div>
+        </div>
+        <div class="mode-card" data-mode="hide">
+          <div class="mode-icon">🙈</div>
+          <div class="mode-title">الإخفاء الكامل</div>
+          <div class="mode-desc">ضبابية كاملة على النص</div>
+        </div>
+        <div class="mode-card" data-mode="firstlast">
+          <div class="mode-icon">🔀</div>
+          <div class="mode-title">أول وآخر كلمة</div>
+          <div class="mode-desc">اعرف البداية والنهاية فقط</div>
+        </div>
+        <div class="mode-card" data-mode="firstword">
+          <div class="mode-icon">🔤</div>
+          <div class="mode-title">أول كلمة فقط</div>
+          <div class="mode-desc">تحدٍ: أول كلمة من كل آية</div>
+        </div>
+        <div class="mode-card" data-mode="progressive">
+          <div class="mode-icon">📈</div>
+          <div class="mode-title">الإظهار التدريجي</div>
+          <div class="mode-desc">نصف الآية ظاهر</div>
+        </div>
+      </div>
+
+      <div id="modeHint" class="mode-hint" style="display:none;"></div>
+      <div id="memorizeContent"></div>
+    </div>
+
+    <!-- شاشة الإنجازات -->
+    <div id="achievementsScreen" class="screen">
+      <div class="header">
+        <h1>🏆 الإنجازات</h1>
+        <div id="achievementsStats"></div>
+      </div>
+      <div id="achievementsGrid" class="achievements-grid"></div>
+    </div>
+
+    <!-- شاشة الإحصائيات -->
+    <div id="statsScreen" class="screen">
+      <div class="header">
+        <h1>📊 الإحصائيات الشاملة</h1>
+      </div>
+      <div id="statsDashboard" class="stats-dashboard"></div>
+    </div>
+  </main>
+</div>
+
+<!-- زر الإعدادات -->
+<button class="settings-btn" onclick="toggleSettings()" title="الإعدادات">⚙️</button>
+
+<!-- أزرار PWA -->
+<div class="pwa-buttons">
+  <button id="installBtn" class="pwa-btn install-btn hidden">
+    📲 تثبيت التطبيق
+  </button>
+  <button id="shareBtn" class="pwa-btn share-btn hidden">
+    📤 مشاركة التطبيق
+  </button>
+</div>
+
+<!-- لوحة الإعدادات -->
+<div class="settings-panel" id="settingsPanel">
+  <h3>⚙️ الإعدادات</h3>
+  
+  <div class="settings-group">
+    <label>🎨 الخلفية</label>
+    <div class="themes-grid">
+      <div class="theme-option theme-waves-opt active" data-theme="waves">🌊 أمواج</div>
+      <div class="theme-option theme-stars-opt" data-theme="stars">⭐ نجوم</div>
+      <div class="theme-option theme-moonlight-opt" data-theme="moonlight">🌙 قمري</div>
+      <div class="theme-option theme-paper-opt" data-theme="paper">📜 ورقي</div>
+    </div>
+  </div>
+  
+  <div class="settings-group">
+    <label>🔤 حجم خط الآيات</label>
+    <div class="slider-control">
+      <input type="range" id="fontRange" min="18" max="48" value="28">
+      <span class="slider-value" id="fontValue">28px</span>
+    </div>
+  </div>
+
+  <div class="settings-group">
+    <label>🔔 الإشعارات</label>
+    <button class="ctrl-btn" onclick="requestNotificationPermission()" style="width:100%;">
+      تفعيل إشعارات التذكير بالمراجعة
+    </button>
+  </div>
+  
+  <button class="close-settings" onclick="toggleSettings()">✓ إغلاق</button>
+</div>
+
+<!-- الإشعار -->
+<div id="notification" class="notification"></div>
+
+<!-- عنصر صوتي مخفي -->
+<audio id="ayahAudio"></audio>
+
+<script>
+// ============================================================
+// ========== 1. إعداد PWA (Manifest + Service Worker) ==========
+// ============================================================
+
+// أيقونة SVG مدمجة
+const APP_ICON_SVG = `data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwZjNkMmUiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxYTVjM2YiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0idXJsKCNnKSIgcng9IjgwIi8+PHRleHQgeD0iMjU2IiB5PSIzMjAiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIyODAiIGZpbGw9IiNkNGFmMzciIHRleHQtYW5jaG9yPSJtaWRkbGUiPvCjkJY8L3RleHQ+PC9zdmc+`;
+
+// إنشاء manifest.json ديناميكياً
+function createManifest() {
+  const manifest = {
+    name: "القرآن الكريم - نظام الحفظ المتقدم",
+    short_name: "القرآن الكريم",
+    description: "تطبيق قراءة وحفظ القرآن الكريم مع تحديات يومية وإنجازات",
+    start_url: "./",
+    scope: "./",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#0f3d2e",
+    theme_color: "#d4af37",
+    lang: "ar",
+    dir: "rtl",
+    categories: ["education", "lifestyle"],
+    icons: [
+      {
+        src: APP_ICON_SVG,
+        sizes: "192x192",
+        type: "image/svg+xml",
+        purpose: "any maskable"
+      },
+      {
+        src: APP_ICON_SVG,
+        sizes: "512x512",
+        type: "image/svg+xml",
+        purpose: "any maskable"
+      }
+    ],
+    shortcuts: [
+      {
+        name: "التحدي اليومي",
+        short_name: "التحدي",
+        url: "./?screen=daily"
+      },
+      {
+        name: "طرق الحفظ",
+        short_name: "الحفظ",
+        url: "./?screen=memorize"
+      }
+    ]
+  };
+
+  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  
+  // إضافة الرابط للـ manifest
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = url;
+  document.head.appendChild(link);
+
+  // إضافة الأيقونات
+  const favicon = document.createElement('link');
+  favicon.rel = 'icon';
+  favicon.type = 'image/svg+xml';
+  favicon.href = APP_ICON_SVG;
+  document.head.appendChild(favicon);
+
+  const appleIcon = document.createElement('link');
+  appleIcon.rel = 'apple-touch-icon';
+  appleIcon.href = APP_ICON_SVG;
+  document.head.appendChild(appleIcon);
+}
+
+// إنشاء Service Worker ديناميكياً
+function createServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+
+  const swCode = `
+    const CACHE_NAME = 'quran-app-v1';
+    const RUNTIME_CACHE = 'quran-runtime-v1';
+
+    const PRECACHE_URLS = [
+      './',
+      './index.html',
+      'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&display=swap',
+      'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+    ];
+
+    self.addEventListener('install', (event) => {
+      event.waitUntil(
+        caches.open(CACHE_NAME)
+          .then(cache => cache.addAll(PRECACHE_URLS))
+          .then(() => self.skipWaiting())
+      );
+    });
+
+    self.addEventListener('activate', (event) => {
+      event.waitUntil(
+        caches.keys().then(names => {
+          return Promise.all(
+            names.filter(n => n !== CACHE_NAME && n !== RUNTIME_CACHE)
+                 .map(n => caches.delete(n))
+          );
+        }).then(() => self.clients.claim())
+      );
+    });
+
+    self.addEventListener('fetch', (event) => {
+      if (event.request.method !== 'GET') return;
+      
+      const url = new URL(event.request.url);
+      
+      // ملفات الصوت
+      if (url.hostname === 'everyayah.com') {
+        event.respondWith(
+          caches.open(RUNTIME_CACHE).then(cache => {
+            return cache.match(event.request).then(cached => {
+              if (cached) return cached;
+              return fetch(event.request).then(response => {
+                cache.put(event.request, response.clone());
+                return response;
+              });
+            });
+          })
+        );
+        return;
+      }
+      
+      // باقي الطلبات - Cache First
+      event.respondWith(
+        caches.match(event.request).then(cached => {
+          if (cached) {
+            fetch(event.request).then(response => {
+              if (response.ok) {
+                caches.open(RUNTIME_CACHE).then(cache => {
+                  cache.put(event.request, response.clone());
+                });
+              }
+            }).catch(() => {});
+            return cached;
+          }
+          return fetch(event.request).then(response => {
+            if (response.ok) {
+              const clone = response.clone();
+              caches.open(RUNTIME_CACHE).then(cache => {
+                cache.put(event.request, clone);
+              });
+            }
+            return response;
+          }).catch(() => {
+            if (event.request.mode === 'navigate') {
+              return caches.match('./index.html');
+            }
+          });
+        })
+      );
+    });
+
+    self.addEventListener('message', (event) => {
+      if (event.data === 'SKIP_WAITING') self.skipWaiting();
+    });
+  `;
+
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(blob);
+
+  navigator.serviceWorker.register(swUrl, { scope: './' })
+    .then(reg => {
+      console.log('[PWA] Service Worker مسجل:', reg.scope);
+      
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            if (confirm('🔄 يوجد تحديث جديد للتطبيق. هل تريد التحديث الآن؟')) {
+              newWorker.postMessage('SKIP_WAITING');
+              window.location.reload();
+            }
+          }
+        });
+      });
+    })
+    .catch(err => console.log('[PWA] فشل تسجيل SW:', err));
+}
+
+// تهيئة PWA
+createManifest();
+createServiceWorker();
+
+// ============================================================
+// ========== 2. متغيرات التطبيق الأساسية ==========
+// ============================================================
+
+let quranData = {};
+let surahOrder = [];
+let currentSurah = 1;
+let currentMemorizeMode = 'normal';
+
+let userData = {
+  streak: 0,
+  lastChallengeDate: null,
+  achievements: {},
+  memorizedAyahs: [],
+  reviewSchedule: [],
+  challengeProgress: { surahIndex: 0, ayahIndex: 0 },
+  stats: {
+    totalRead: 0,
+    totalMemorized: 0,
+    totalReviewed: 0,
+    challengesCompleted: 0
+  }
+};
+
+const achievementsList = [
+  { id: 'first_ayah', name: 'البداية', desc: 'احفظ أول آية', icon: '🌱', type: 'bronze' },
+  { id: 'first_10', name: 'عشرة مباركة', desc: 'احفظ 10 آيات', icon: '📖', type: 'bronze' },
+  { id: 'first_50', name: 'خمسون نورانية', desc: 'احفظ 50 آية', icon: '📚', type: 'silver' },
+  { id: 'first_100', name: 'مائة مضيئة', desc: 'احفظ 100 آية', icon: '💯', type: 'silver' },
+  { id: 'streak_3', name: 'ثلاثة أيام', desc: '3 أيام متتالية', icon: '🔥', type: 'bronze' },
+  { id: 'streak_7', name: 'أسبوع كامل', desc: '7 أيام متتالية', icon: '💪', type: 'silver' },
+  { id: 'streak_30', name: 'شهر كامل', desc: '30 يوم متتالي', icon: '🏆', type: 'gold' },
+  { id: 'daily_5', name: 'مثابر', desc: 'أنهِ 5 تحديات يومية', icon: '📅', type: 'bronze' },
+  { id: 'daily_20', name: 'منتظم', desc: 'أنهِ 20 تحدي يومي', icon: '⭐', type: 'silver' },
+  { id: 'review_10', name: 'مراجع', desc: 'راجع 10 مرات', icon: '🔄', type: 'bronze' },
+  { id: 'review_50', name: 'مواظب', desc: 'راجع 50 مرة', icon: '🌟', type: 'silver' },
+  { id: 'surah_complete', name: 'سورة كاملة', desc: 'احفظ سورة كاملة', icon: '📕', type: 'gold' },
+  { id: 'master', name: 'حافظ', desc: 'احفظ 500 آية', icon: '👑', type: 'gold' },
+  { id: 'champion', name: 'بطل', desc: 'احصل على 10 إنجازات', icon: '🏅', type: 'gold' }
+];
+
+// ============================================================
+// ========== 3. أدوات مساعدة ==========
+// ============================================================
+
+function toArabicNum(num) {
+  const arabicDigits = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+  return String(num).split('').map(d => arabicDigits[d] || d).join('');
+}
+
+function showNotification(msg, duration = 3000) {
+  const notif = document.getElementById('notification');
+  notif.textContent = msg;
+  notif.classList.add('show');
+  setTimeout(() => notif.classList.remove('show'), duration);
+}
+
+// ============================================================
+// ========== 4. حفظ/تحميل البيانات ==========
+// ============================================================
+
+function loadUserData() {
+  const saved = localStorage.getItem('quranUserData');
+  if (saved) {
+    try {
+      const data = JSON.parse(saved);
+      userData = { ...userData, ...data };
+      if (!userData.challengeProgress) {
+        userData.challengeProgress = { surahIndex: 0, ayahIndex: 0 };
+      }
+    } catch(e) {}
+  }
+}
+
+function saveUserData() {
+  localStorage.setItem('quranUserData', JSON.stringify(userData));
+}
+
+// ============================================================
+// ========== 5. الإنجازات ==========
+// ============================================================
+
+function checkAchievements() {
+  let newOnes = [];
+  achievementsList.forEach(ach => {
+    if (userData.achievements[ach.id]) return;
+    
+    let unlocked = false;
+    switch(ach.id) {
+      case 'first_ayah': unlocked = userData.memorizedAyahs.length >= 1; break;
+      case 'first_10': unlocked = userData.memorizedAyahs.length >= 10; break;
+      case 'first_50': unlocked = userData.memorizedAyahs.length >= 50; break;
+      case 'first_100': unlocked = userData.memorizedAyahs.length >= 100; break;
+      case 'streak_3': unlocked = userData.streak >= 3; break;
+      case 'streak_7': unlocked = userData.streak >= 7; break;
+      case 'streak_30': unlocked = userData.streak >= 30; break;
+      case 'daily_5': unlocked = userData.stats.challengesCompleted >= 5; break;
+      case 'daily_20': unlocked = userData.stats.challengesCompleted >= 20; break;
+      case 'review_10': unlocked = userData.stats.totalReviewed >= 10; break;
+      case 'review_50': unlocked = userData.stats.totalReviewed >= 50; break;
+      case 'surah_complete': unlocked = checkCompleteSurah(); break;
+      case 'master': unlocked = userData.memorizedAyahs.length >= 500; break;
+      case 'champion': unlocked = Object.values(userData.achievements).filter(a => a).length >= 10; break;
+    }
+    
+    if (unlocked) {
+      userData.achievements[ach.id] = true;
+      newOnes.push(ach);
+    }
+  });
+  
+  if (newOnes.length > 0) {
+    saveUserData();
+    newOnes.forEach(ach => {
+      showNotification(`🏆 إنجاز جديد: ${ach.icon} ${ach.name}`, 4000);
+    });
+  }
+}
+
+function checkCompleteSurah() {
+  const surahCounts = {};
+  userData.memorizedAyahs.forEach(ref => {
+    const parts = ref.split(':');
+    if (parts.length === 2) {
+      const surahNum = parts[0];
+      surahCounts[surahNum] = (surahCounts[surahNum] || 0) + 1;
+    }
+  });
+  
+  for (let surahNum in surahCounts) {
+    const surah = quranData[surahNum];
+    if (surah && surahCounts[surahNum] >= surah.ayahs.length) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function renderAchievements() {
+  const grid = document.getElementById('achievementsGrid');
+  const stats = document.getElementById('achievementsStats');
+  
+  const unlocked = Object.values(userData.achievements).filter(a => a).length;
+  const total = achievementsList.length;
+  
+  stats.innerHTML = `
+    <div style="margin-top:10px; font-size:1.1em;">
+      🏆 المنجز: <strong>${toArabicNum(unlocked)}</strong> من <strong>${toArabicNum(total)}</strong>
+      (${toArabicNum(Math.round((unlocked/total)*100))}٪)
+    </div>
+  `;
+  
+  grid.innerHTML = achievementsList.map(ach => {
+    const isUnlocked = userData.achievements[ach.id];
+    return `
+      <div class="achievement-card ${isUnlocked ? 'unlocked ' + ach.type : 'locked'}">
+        ${isUnlocked ? `<div class="achievement-badge badge-${ach.type}">
+          ${ach.type === 'gold' ? 'ذهبي' : ach.type === 'silver' ? 'فضي' : 'برونزي'}
+        </div>` : ''}
+        <div class="achievement-icon">${isUnlocked ? ach.icon : '🔒'}</div>
+        <div class="achievement-title">${ach.name}</div>
+        <div class="achievement-desc">${ach.desc}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================
+// ========== 6. التحدي اليومي ==========
+// ============================================================
+
+function getNextAyahs(count) {
+  const ayahs = [];
+  let si = userData.challengeProgress.surahIndex;
+  let ai = userData.challengeProgress.ayahIndex;
+  
+  while (ayahs.length < count && si < surahOrder.length) {
+    const surahNum = surahOrder[si];
+    const surah = quranData[surahNum];
+    if (!surah) { si++; ai = 0; continue; }
+    
+    while (ai < surah.ayahs.length && ayahs.length < count) {
+      const ayah = surah.ayahs[ai];
+      ayahs.push({
+        surahNum,
+        surahName: surah.name,
+        ayahNum: ayah.num,
+        text: ayah.text,
+        completed: false
+      });
+      ai++;
+    }
+    
+    if (ai >= surah.ayahs.length) {
+      si++;
+      ai = 0;
+    }
+  }
+  
+  return ayahs;
+}
+
+function generateDailyChallenge() {
+  const today = new Date().toDateString();
+  const existing = localStorage.getItem('dailyChallenge');
+  
+  if (userData.lastChallengeDate === today && existing) {
+    return JSON.parse(existing);
+  }
+  
+  if (userData.lastChallengeDate) {
+    const lastDate = new Date(userData.lastChallengeDate);
+    const todayDate = new Date(today);
+    const diffDays = Math.floor((todayDate - lastDate) / (1000 * 60 * 60 * 24));
+    if (diffDays === 1) userData.streak++;
+    else if (diffDays > 1) userData.streak = 1;
+  } else {
+    userData.streak = 1;
+  }
+  
+  userData.lastChallengeDate = today;
+  const challengeAyahs = getNextAyahs(5);
+  
+  localStorage.setItem('dailyChallenge', JSON.stringify(challengeAyahs));
+  saveUserData();
+  
+  return challengeAyahs;
+}
+
+function renderDailyChallenge() {
+  const challenge = generateDailyChallenge();
+  
+  document.getElementById('streakCount').textContent = toArabicNum(userData.streak);
+  
+  const progressInfo = document.getElementById('progressInfo');
+  const currentSurahNum = surahOrder[userData.challengeProgress.surahIndex];
+  const currentSurahData = currentSurahNum ? quranData[currentSurahNum] : null;
+  
+  if (currentSurahData) {
+    progressInfo.innerHTML = `
+      📍 تقدمك الحالي: <strong>سورة ${currentSurahData.name}</strong> - 
+      آية <strong>${toArabicNum(userData.challengeProgress.ayahIndex + 1)}</strong>
+      من أصل <strong>${toArabicNum(currentSurahData.ayahs.length)}</strong>
+    `;
+  } else {
+    progressInfo.innerHTML = '🎉 مبروك! أكملت جميع آيات القرآن في التحدي اليومي';
+  }
+  
+  const container = document.getElementById('dailyChallengeContent');
+  if (challenge.length === 0) {
+    container.innerHTML = '<div style="text-align:center; padding:40px;">🎉 لقد أكملت جميع الآيات!</div>';
+    return;
+  }
+  
+  const allCompleted = challenge.every(item => item.completed);
+  
+  container.innerHTML = challenge.map((item, idx) => `
+    <div class="challenge-ayah-item ${item.completed ? 'completed' : ''}">
+      <div class="challenge-ayah-header">
+        <div class="challenge-ayah-ref">📖 ${item.surahName} - آية ${toArabicNum(item.ayahNum)}</div>
+        <div class="challenge-status ${item.completed ? 'status-completed' : 'status-pending'}">
+          ${item.completed ? '✓ مكتمل' : '⏳ قيد الحفظ'}
+        </div>
+      </div>
+      <div class="challenge-ayah-text">${item.text}</div>
+      <div class="challenge-actions">
+        ${!item.completed ? `
+          <button class="btn-small btn-listen" onclick="listenToAyah(${item.surahNum}, ${item.ayahNum})">🔊 استمع</button>
+          <button class="btn-small btn-review" onclick="markChallengeComplete(${idx})">✓ حفظت</button>
+        ` : '<span style="color:var(--success); font-weight:700;">✓ تم الحفظ</span>'}
+      </div>
+    </div>
+  `).join('');
+  
+  if (allCompleted) {
+    container.innerHTML += `
+      <div style="text-align:center; padding:20px; margin-top:20px; background:rgba(39,174,96,0.2); border-radius:12px; border:2px solid var(--success);">
+        <div style="font-size:2em; margin-bottom:10px;">🎉</div>
+        <div style="font-size:1.2em; color:var(--success); font-weight:700; margin-bottom:10px;">
+          أحسنت! أكملت تحدي اليوم
+        </div>
+        <div style="font-size:14px; opacity:0.9;">
+          عُد غداً للتحدي التالي (الآيات الخمس التالية)
+        </div>
+      </div>
+    `;
+  }
+}
+
+function listenToAyah(surahNum, ayahNum) {
+  const s = String(surahNum).padStart(3, '0');
+  const a = String(ayahNum).padStart(3, '0');
+  const url = `https://everyayah.com/data/Alafasy_128kbps/${s}${a}.mp3`;
+  const audio = document.getElementById('ayahAudio');
+  audio.src = url;
+  audio.play().catch(e => showNotification('⚠️ تعذر تشغيل الصوت'));
+}
+
+function markChallengeComplete(idx) {
+  const challenge = JSON.parse(localStorage.getItem('dailyChallenge') || '[]');
+  if (!challenge[idx] || challenge[idx].completed) return;
+  
+  challenge[idx].completed = true;
+  localStorage.setItem('dailyChallenge', JSON.stringify(challenge));
+  
+  const ayahRef = `${challenge[idx].surahNum}:${challenge[idx].ayahNum}`;
+  if (!userData.memorizedAyahs.includes(ayahRef)) {
+    userData.memorizedAyahs.push(ayahRef);
+    userData.stats.totalMemorized++;
+  }
+  
+  addToReviewSchedule(challenge[idx].surahNum, challenge[idx].ayahNum, 1);
+  
+  if (challenge.every(item => item.completed)) {
+    userData.stats.challengesCompleted++;
+    
+    const lastAyah = challenge[challenge.length - 1];
+    const lastSurahIdx = surahOrder.indexOf(lastAyah.surahNum);
+    const lastSurah = quranData[lastAyah.surahNum];
+    const lastAyahIdx = lastSurah.ayahs.findIndex(a => a.num === lastAyah.ayahNum);
+    
+    if (lastAyahIdx === lastSurah.ayahs.length - 1) {
+      userData.challengeProgress = {
+        surahIndex: lastSurahIdx + 1,
+        ayahIndex: 0
+      };
+    } else {
+      userData.challengeProgress = {
+        surahIndex: lastSurahIdx,
+        ayahIndex: lastAyahIdx + 1
+      };
+    }
+    
+    showNotification('🎉 مبروك! أكملت تحدي اليوم');
+  }
+  
+  saveUserData();
+  checkAchievements();
+  renderDailyChallenge();
+}
+
+function resetChallengeProgress() {
+  if (confirm('هل تريد إعادة تعيين تقدم التحدي اليومي والبدء من أول سورة؟')) {
+    userData.challengeProgress = { surahIndex: 0, ayahIndex: 0 };
+    localStorage.removeItem('dailyChallenge');
+    userData.lastChallengeDate = null;
+    saveUserData();
+    renderDailyChallenge();
+    showNotification('✓ تم إعادة التعيين');
+  }
+}
+
+// ============================================================
+// ========== 7. جدول المراجعة ==========
+// ============================================================
+
+function addToReviewSchedule(surahNum, ayahNum, daysLater) {
+  const reviewDate = new Date();
+  reviewDate.setDate(reviewDate.getDate() + daysLater);
+  
+  userData.reviewSchedule.push({
+    surahNum,
+    ayahNum,
+    date: reviewDate.toISOString(),
+    interval: daysLater,
+    completed: false
+  });
+  
+  saveUserData();
+}
+
+function renderReviewSchedule() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const overdue = [];
+  const todayReview = [];
+  const upcoming = [];
+  
+  userData.reviewSchedule.forEach((item, idx) => {
+    if (item.completed) return;
+    const itemDate = new Date(item.date);
+    itemDate.setHours(0, 0, 0, 0);
+    const diffDays = Math.floor((itemDate - today) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays < 0) overdue.push({ ...item, idx });
+    else if (diffDays === 0) todayReview.push({ ...item, idx });
+    else if (diffDays <= 7) upcoming.push({ ...item, idx, daysDiff: diffDays });
+  });
+  
+  const container = document.getElementById('reviewSchedule');
+  let html = '';
+  
+  if (overdue.length > 0) html += renderReviewCategory('⚠️ مراجعة متأخرة', overdue, 'var(--error)');
+  if (todayReview.length > 0) html += renderReviewCategory('📅 مراجعة اليوم', todayReview, 'var(--warning)');
+  if (upcoming.length > 0) html += renderReviewCategory('🔜 مراجعات قادمة', upcoming, 'var(--accent)');
+  
+  if (!html) {
+    html = '<div style="text-align:center; padding:40px; opacity:0.7;">✅ لا توجد مراجعات مقررة حالياً</div>';
+  }
+  
+  container.innerHTML = html;
+}
+
+function renderReviewCategory(title, items, color) {
+  return `
+    <div class="review-category">
+      <div class="review-category-header">
+        <div class="review-category-title" style="color:${color}">${title}</div>
+        <div class="review-count">${toArabicNum(items.length)}</div>
+      </div>
+      ${items.map(item => {
+        const surah = quranData[item.surahNum];
+        if (!surah) return '';
+        const ayah = surah.ayahs.find(a => a.num === item.ayahNum);
+        if (!ayah) return '';
+        const dateInfo = item.daysDiff !== undefined ? 
+          `بعد ${toArabicNum(item.daysDiff)} أيام` : 
+          (title.includes('متأخرة') ? 'متأخر' : 'اليوم');
+        return `
+          <div class="review-item">
+            <div class="review-item-info">
+              <div class="review-item-ref">${surah.name} - آية ${toArabicNum(item.ayahNum)}</div>
+              <div class="review-item-text">${ayah.text.substring(0, 80)}${ayah.text.length > 80 ? '...' : ''}</div>
+              <div class="review-item-date">📅 ${dateInfo}</div>
+            </div>
+            <div class="review-actions">
+              <button class="btn-small btn-listen" onclick="listenToAyah(${item.surahNum}, ${item.ayahNum})">🔊</button>
+              <button class="btn-small btn-review" onclick="completeReview(${item.idx})">✓ تمت</button>
+              <button class="btn-small btn-snooze" onclick="snoozeReview(${item.idx})">⏰</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function completeReview(idx) {
+  const item = userData.reviewSchedule[idx];
+  if (!item) return;
+  
+  item.completed = true;
+  userData.stats.totalReviewed++;
+  
+  const nextInterval = Math.min(item.interval * 2, 30);
+  addToReviewSchedule(item.surahNum, item.ayahNum, nextInterval);
+  
+  saveUserData();
+  checkAchievements();
+  renderReviewSchedule();
+  showNotification('✓ تمت المراجعة');
+}
+
+function snoozeReview(idx) {
+  const item = userData.reviewSchedule[idx];
+  if (!item) return;
+  const newDate = new Date();
+  newDate.setDate(newDate.getDate() + 1);
+  item.date = newDate.toISOString();
+  saveUserData();
+  renderReviewSchedule();
+}
+
+// ============================================================
+// ========== 8. طرق الحفظ ==========
+// ============================================================
+
+function setMemorizeMode(mode) {
+  currentMemorizeMode = mode;
+  document.querySelectorAll('.mode-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.mode === mode);
+  });
+  
+  const hints = {
+    'normal': '',
+    'hide': '💡 انقر على أي آية مخفية لإظهارها مؤقتاً',
+    'firstlast': '💡 تظهر أول وآخر كلمة فقط - الباقي مخفي',
+    'firstword': '💡 تظهر أول كلمة فقط من كل آية',
+    'progressive': '💡 يظهر النصف الأول من كل آية'
+  };
+  
+  const hintEl = document.getElementById('modeHint');
+  if (hints[mode]) {
+    hintEl.textContent = hints[mode];
+    hintEl.style.display = 'block';
+  } else {
+    hintEl.style.display = 'none';
+  }
+  
+  renderMemorizeContent();
+}
+
+function applyMemorizeMode(text, mode) {
+  if (mode === 'normal') return text;
+  
+  const words = text.split(/\s+/).filter(w => w && !/^[\u0660-\u0669]+$/.test(w));
+  
+  if (words.length === 0) return text;
+  
+  if (mode === 'hide') {
+    return `<span class="ayah-text hidden-full" onclick="revealAyah(this)">${text}</span>`;
+  }
+  
+  if (mode === 'firstlast' && words.length >= 2) {
+    const first = words[0];
+    const last = words[words.length - 1];
+    const middle = words.slice(1, -1).join(' ');
+    return `<span class="ayah-text" onclick="revealAyah(this)">
+      <span class="word-shown">${first}</span>
+      <span class="ellipsis-marker">...</span>
+      <span class="word-hidden">${middle}</span>
+      <span class="ellipsis-marker">...</span>
+      <span class="word-shown">${last}</span>
+    </span>`;
+  }
+  
+  if (mode === 'firstword') {
+    const first = words[0];
+    const rest = words.slice(1).join(' ');
+    return `<span class="ayah-text" onclick="revealAyah(this)">
+      <span class="word-shown">${first}</span>
+      <span class="word-hidden">${rest ? ' ' + rest : ''}</span>
+    </span>`;
+  }
+  
+  if (mode === 'progressive') {
+    const half = Math.ceil(words.length / 2);
+    const shown = words.slice(0, half).join(' ');
+    const hidden = words.slice(half).join(' ');
+    return `<span class="ayah-text" onclick="revealAyah(this)">
+      <span class="word-shown">${shown}</span>
+      <span class="word-hidden">${hidden ? ' ' + hidden : ''}</span>
+    </span>`;
+  }
+  
+  return text;
+}
+
+function revealAyah(el) {
+  el.classList.add('revealed');
+  setTimeout(() => el.classList.remove('revealed'), 3000);
+}
+
+function renderMemorizeContent() {
+  if (!quranData[currentSurah]) return;
+  const surah = quranData[currentSurah];
+  const showBasmala = currentSurah !== 1 && currentSurah !== 9;
+  
+  let ayahsHtml = surah.ayahs.map(a => {
+    let text = a.text;
+    if (a.num === 1 && showBasmala) {
+      text = text.replace(/^بِسْمِ\s*اللَّهِ\s*الرَّحْمَٰنِ\s*الرَّحِيمِ\s*/,'');
+    }
+    const processed = applyMemorizeMode(text, currentMemorizeMode);
+    return `<span class="ayah">${processed}<span class="ayah-number">${toArabicNum(a.num)}</span></span> `;
+  }).join('');
+  
+  const content = document.getElementById('memorizeContent');
+  content.innerHTML = `
+    <div class="surah-title">
+      <h2>سورة ${surah.name}</h2>
+      <div style="color:var(--accent);">
+        رقم السورة: ${toArabicNum(currentSurah)} • 
+        عدد الآيات: ${toArabicNum(surah.ayahs.length)}
+      </div>
+      ${showBasmala ? '<div class="basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>' : ''}
+    </div>
+    <div class="ayahs-container">${ayahsHtml}</div>
+    <div class="controls" style="margin-top:20px;">
+      <button class="ctrl-btn" onclick="changeSurah(-1)">◀ السابقة</button>
+      <button class="ctrl-btn" onclick="markSurahMemorized(${currentSurah})">✓ حفظت السورة</button>
+      <button class="ctrl-btn" onclick="changeSurah(1)">التالية ▶</button>
+    </div>
+  `;
+}
+
+// ============================================================
+// ========== 9. الإحصائيات ==========
+// ============================================================
+
+function updateStatsDisplay() {
+  const dashboard = document.getElementById('statsDashboard');
+  const totalAyahs = Object.values(quranData).reduce((sum, s) => sum + s.ayahs.length, 0);
+  const memorizedCount = userData.memorizedAyahs.length;
+  const progress = totalAyahs > 0 ? Math.round((memorizedCount / totalAyahs) * 100) : 0;
+  
+  dashboard.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-icon">📖</div>
+      <div class="stat-value">${toArabicNum(memorizedCount)}</div>
+      <div class="stat-label">آية محفوظة</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🔥</div>
+      <div class="stat-value">${toArabicNum(userData.streak)}</div>
+      <div class="stat-label">أيام متتالية</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🔄</div>
+      <div class="stat-value">${toArabicNum(userData.stats.totalReviewed)}</div>
+      <div class="stat-label">مراجعة منجزة</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📅</div>
+      <div class="stat-value">${toArabicNum(userData.stats.challengesCompleted)}</div>
+      <div class="stat-label">تحدي منجز</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🏆</div>
+      <div class="stat-value">${toArabicNum(Object.values(userData.achievements).filter(a => a).length)}</div>
+      <div class="stat-label">إنجاز محقق</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📊</div>
+      <div class="stat-value">${toArabicNum(progress)}%</div>
+      <div class="stat-label">نسبة الحفظ</div>
+    </div>
+  `;
+}
+
+// ============================================================
+// ========== 10. التنقل بين الشاشات ==========
+// ============================================================
+
+function showScreen(screenName) {
+  const screenMap = {
+    'reading': 'readingScreen',
+    'daily': 'dailyScreen',
+    'review': 'reviewScreen',
+    'memorize': 'memorizeScreen',
+    'achievements': 'achievementsScreen',
+    'stats': 'statsScreen'
+  };
+  
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active'));
+  
+  const targetId = screenMap[screenName];
+  if (targetId) document.getElementById(targetId).classList.add('active');
+  
+  const activeTab = document.querySelector(`.main-tab[data-screen="${screenName}"]`);
+  if (activeTab) activeTab.classList.add('active');
+  
+  if (screenName === 'daily') renderDailyChallenge();
+  else if (screenName === 'review') renderReviewSchedule();
+  else if (screenName === 'achievements') renderAchievements();
+  else if (screenName === 'stats') updateStatsDisplay();
+  else if (screenName === 'memorize') renderMemorizeContent();
+}
+
+// ============================================================
+// ========== 11. الخلفيات والإعدادات ==========
+// ============================================================
+
+function setTheme(theme) {
+  document.body.className = '';
+  document.body.classList.add('theme-' + theme);
+  document.querySelectorAll('.theme-option').forEach(el => {
+    el.classList.toggle('active', el.dataset.theme === theme);
+  });
+  localStorage.setItem('quranTheme', theme);
+}
+
+function changeFontSize(val) {
+  document.documentElement.style.setProperty('--ayah-font-size', val + 'px');
+  document.getElementById('fontValue').textContent = val + 'px';
+  localStorage.setItem('quranFontSize', val);
+}
+
+function loadSavedSettings() {
+  const theme = localStorage.getItem('quranTheme') || 'waves';
+  setTheme(theme);
+  const fontSize = localStorage.getItem('quranFontSize') || 28;
+  document.getElementById('fontRange').value = fontSize;
+  changeFontSize(fontSize);
+}
+
+function toggleSettings() {
+  document.getElementById('settingsPanel').classList.toggle('open');
+}
+
+// ============================================================
+// ========== 12. تحميل البيانات من Excel ==========
+// ============================================================
+
+function loadFromStorage() {
+  const stored = localStorage.getItem('quranData');
+  if (stored) {
+    try {
+      quranData = JSON.parse(stored);
+      surahOrder = Object.keys(quranData).map(Number).sort((a,b) => a-b);
+      return true;
+    } catch(e) { return false; }
+  }
+  return false;
+}
+
+function saveToStorage() {
+  try {
+    localStorage.setItem('quranData', JSON.stringify(quranData));
+    return true;
+  } catch(e) {
+    alert('⚠️ مساحة التخزين ممتلئة!');
+    return false;
+  }
+}
+
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const progress = document.getElementById('progress');
+  const progressText = document.getElementById('progressText');
+  progress.style.display = 'block';
+  progressText.textContent = '⏳ جاري قراءة الملف...';
+
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    try {
+      const data = new Uint8Array(event.target.result);
+      const workbook = XLSX.read(data, {type: 'array'});
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet);
+      progressText.textContent = `⏳ جاري معالجة ${rows.length} آية...`;
+      quranData = {};
+      rows.forEach(row => {
+        const surahNum = row.surah_number || row['surah_number'] || row['سورة_رقم'] || row['رقم_السورة'];
+        const surahName = row.surah_name || row['surah_name'] || row['سورة_اسم'] || row['اسم_السورة'];
+        const ayahNum = row.ayah_number || row['ayah_number'] || row['آية_رقم'] || row['رقم_الآية'];
+        const text = row.text || row['نص'] || row['النص'] || row['text'];
+        if (!surahNum || !ayahNum || !text) return;
+        const sn = parseInt(surahNum);
+        if (!quranData[sn]) quranData[sn] = { name: surahName || `سورة ${sn}`, ayahs: [] };
+        quranData[sn].ayahs.push({ num: parseInt(ayahNum), text: text });
+      });
+      Object.values(quranData).forEach(s => s.ayahs.sort((a,b) => a.num - b.num));
+      surahOrder = Object.keys(quranData).map(Number).sort((a,b) => a-b);
+      progressText.textContent = `✅ تم تحميل ${surahOrder.length} سورة بنجاح!`;
+      setTimeout(() => { if (saveToStorage()) showMainApp(); }, 1000);
+    } catch(err) {
+      progressText.textContent = '❌ خطأ: ' + err.message;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function showMainApp() {
+  document.getElementById('uploadScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'flex';
+  loadUserData();
+  renderSurahList();
+  displaySurah(currentSurah);
+  checkAchievements();
+}
+
+function renderSurahList() {
+  const list = document.getElementById('surahList');
+  list.innerHTML = '';
+  surahOrder.forEach(num => {
+    const surah = quranData[num];
+    const li = document.createElement('li');
+    li.className = 'surah-item' + (num === currentSurah ? ' active' : '');
+    li.dataset.name = surah.name;
+    li.innerHTML = `
+      <span class="surah-number">${toArabicNum(num)}</span>
+      <span class="surah-name">${surah.name}</span>
+      <span class="surah-info">${toArabicNum(surah.ayahs.length)} آية</span>
+    `;
+    li.onclick = () => { currentSurah = num; displaySurah(num); };
+    list.appendChild(li);
+  });
+}
+
+function filterSurahs() {
+  const query = document.getElementById('searchInput').value.trim();
+  document.querySelectorAll('.surah-item').forEach(item => {
+    item.style.display = item.dataset.name.includes(query) ? 'flex' : 'none';
+  });
+}
+
+function displaySurah(num) {
+  if (!quranData[num]) return;
+  currentSurah = num;
+  const surah = quranData[num];
+  const content = document.getElementById('contentArea');
+  const showBasmala = num !== 1 && num !== 9;
+
+  let ayahsHtml = surah.ayahs.map(a => {
+    let text = a.text;
+    if (a.num === 1 && showBasmala) {
+      text = text.replace(/^بِسْمِ\s*اللَّهِ\s*الرَّحْمَٰنِ\s*الرَّحِيمِ\s*/,'');
+    }
+    return `<span class="ayah">${text}<span class="ayah-number">${toArabicNum(a.num)}</span></span> `;
+  }).join('');
+
+  content.innerHTML = `
+    <div class="surah-title">
+      <h2>سورة ${surah.name}</h2>
+      <div style="color:var(--accent);">رقم السورة: ${toArabicNum(num)} • عدد الآيات: ${toArabicNum(surah.ayahs.length)}</div>
+      ${showBasmala ? '<div class="basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>' : ''}
+    </div>
+    <div class="ayahs-container">${ayahsHtml}</div>
+  `;
+
+  document.querySelectorAll('.surah-item').forEach((el, idx) => {
+    el.classList.toggle('active', surahOrder[idx] === num);
+  });
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function markSurahMemorized(surahNum) {
+  const surah = quranData[surahNum];
+  if (!surah) return;
+  let added = 0;
+  surah.ayahs.forEach(ayah => {
+    const ref = `${surahNum}:${ayah.num}`;
+    if (!userData.memorizedAyahs.includes(ref)) {
+      userData.memorizedAyahs.push(ref);
+      added++;
+    }
+  });
+  userData.stats.totalMemorized += added;
+  saveUserData();
+  checkAchievements();
+  showNotification(`✅ تم حفظ سورة ${surah.name} (${toArabicNum(added)} آية جديدة)`);
+}
+
+function changeSurah(direction) {
+  const idx = surahOrder.indexOf(currentSurah);
+  const newIdx = idx + direction;
+  if (newIdx >= 0 && newIdx < surahOrder.length) {
+    currentSurah = surahOrder[newIdx];
+    displaySurah(currentSurah);
+    if (document.getElementById('memorizeScreen').classList.contains('active')) {
+      renderMemorizeContent();
+    }
+  }
+}
+
+function reloadFile() {
+  if (confirm('هل تريد إعادة تحميل ملف Excel؟')) {
+    document.getElementById('fileInput').click();
+  }
+}
+
+// ============================================================
+// ========== 13. Event Listeners ==========
+// ============================================================
+
+function initEventListeners() {
+  document.querySelectorAll('.main-tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+      showScreen(this.dataset.screen);
+    });
+  });
+  
+  document.querySelectorAll('.mode-card').forEach(card => {
+    card.addEventListener('click', function() {
+      setMemorizeMode(this.dataset.mode);
+    });
+  });
+  
+  document.querySelectorAll('.theme-option').forEach(opt => {
+    opt.addEventListener('click', function() {
+      setTheme(this.dataset.theme);
+    });
+  });
+  
+  document.getElementById('fontRange').addEventListener('input', function() {
+    changeFontSize(this.value);
+  });
+  
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.code === 'Escape') {
+      document.getElementById('settingsPanel').classList.remove('open');
+    } else if (e.code === 'ArrowRight') {
+      changeSurah(-1);
+    } else if (e.code === 'ArrowLeft') {
+      changeSurah(1);
+    }
+  });
+}
+
+// ============================================================
+// ========== 14. ميزات PWA (تثبيت + مشاركة + إشعارات) ==========
+// ============================================================
+
+// زر التثبيت
+let deferredPrompt = null;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.classList.remove('hidden');
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  console.log(`[PWA] نتيجة التثبيت: ${outcome}`);
+  
+  deferredPrompt = null;
+  installBtn.classList.add('hidden');
+});
+
+window.addEventListener('appinstalled', () => {
+  console.log('[PWA] تم تثبيت التطبيق بنجاح!');
+  installBtn.classList.add('hidden');
+  showNotification('🎉 تم تثبيت التطبيق بنجاح!');
+});
+
+// إخفاء زر التثبيت إذا كان التطبيق مثبتاً
+if (window.matchMedia('(display-mode: standalone)').matches) {
+  installBtn.classList.add('hidden');
+}
+
+// زر المشاركة
+const shareBtn = document.getElementById('shareBtn');
+
+function updateShareButton() {
+  if (navigator.share) {
+    shareBtn.classList.remove('hidden');
+  }
+}
+
+shareBtn.addEventListener('click', async () => {
+  try {
+    await navigator.share({
+      title: 'القرآن الكريم - نظام الحفظ المتقدم',
+      text: 'تطبيق رائع لقراءة وحفظ القرآن الكريم مع تحديات يومية وإنجازات',
+      url: window.location.href
+    });
+    showNotification('✓ تم المشاركة بنجاح');
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      // fallback: نسخ الرابط
+      navigator.clipboard?.writeText(window.location.href).then(() => {
+        showNotification('📋 تم نسخ رابط التطبيق');
+      });
+    }
+  }
+});
+
+updateShareButton();
+
+// الإشعارات
+function requestNotificationPermission() {
+  if (!('Notification' in window)) {
+    showNotification('⚠️ متصفحك لا يدعم الإشعارات');
+    return;
+  }
+  
+  Notification.requestPermission().then(permission => {
+    if (permission === 'granted') {
+      showNotification('✅ تم تفعيل الإشعارات');
+      
+      // إرسال إشعار تجريبي
+      new Notification('📖 القرآن الكريم', {
+        body: 'تم تفعيل إشعارات التذكير بالمراجعة',
+        icon: APP_ICON_SVG,
+        badge: APP_ICON_SVG
+      });
+      
+      // جدولة إشعار يومي
+      scheduleDailyReminder();
+    } else {
+      showNotification('⚠️ تم رفض الإشعارات');
+    }
+  });
+}
+
+function scheduleDailyReminder() {
+  // إشعار بسيط كل 24 ساعة (في المتصفحات الحديثة)
+  if (Notification.permission === 'granted') {
+    const lastReminder = localStorage.getItem('lastReminder');
+    const today = new Date().toDateString();
+    
+    if (lastReminder !== today) {
+      const pendingReviews = userData.reviewSchedule.filter(r => !r.completed).length;
+      if (pendingReviews > 0) {
+        new Notification('📋 تذكير بالمراجعة', {
+          body: `لديك ${pendingReviews} آية بانتظار المراجعة اليوم`,
+          icon: APP_ICON_SVG,
+          badge: APP_ICON_SVG,
+          tag: 'daily-reminder'
+        });
+      }
+      localStorage.setItem('lastReminder', today);
+    }
+  }
+}
+
+// التعامل مع الروابط العميقة
+function handleDeepLinks() {
+  const params = new URLSearchParams(window.location.search);
+  const screen = params.get('screen');
+  if (screen && ['daily', 'review', 'memorize', 'achievements', 'stats'].includes(screen)) {
+    setTimeout(() => showScreen(screen), 500);
+  }
+}
+
+// ============================================================
+// ========== 15. بدء التشغيل ==========
+// ============================================================
+
+window.addEventListener('load', () => {
+  loadSavedSettings();
+  initEventListeners();
+  handleDeepLinks();
+  
+  if (loadFromStorage() && surahOrder.length > 0) {
+    showMainApp();
+  } else {
+    document.getElementById('uploadScreen').style.display = 'flex';
+  }
+  
+  // فحص الإشعارات اليومية
+  setTimeout(scheduleDailyReminder, 3000);
+});
+</script>
+
+</body>
+</html>
